@@ -12,3 +12,7 @@ compatibility_date = "2026-08-20"
 binding = "DB"
 database_name = "adsl-db"
 database_id = "adsl-db-local-id"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "adsl-media"

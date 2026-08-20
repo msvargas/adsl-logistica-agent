@@ -7,6 +7,7 @@ type Bindings = {
   KAPSO_API_KEY: string
   GEMINI_API_KEY: string
   DB: D1Database
+  BUCKET: R2Bucket
 }
 
 // Initialize Hono app with Bindings types
