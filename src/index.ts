@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import { DatabaseRepository } from './db/repository'
 import { AgentService, KapsoWebhookPayload } from './services/agent'
+import { KapsoService } from './services/kapso'
+import { StorageService } from './services/storage'
 
 // Environment variables definition (Bindings in Cloudflare Workers)
 type Bindings = {
@@ -37,7 +39,9 @@ app.post('/webhook', async (c) => {
         try {
           console.log("Processing event in background...")
           const dbRepo = new DatabaseRepository(c.env.DB)
-          const agent = new AgentService(dbRepo, c.env.GEMINI_API_KEY)
+          const kapsoService = new KapsoService(c.env.KAPSO_API_KEY)
+          const storageService = new StorageService(c.env.BUCKET)
+          const agent = new AgentService(dbRepo, c.env.GEMINI_API_KEY, kapsoService, storageService)
           
           await agent.processMessage(payload)
         } catch (error) {

@@ -1,5 +1,7 @@
 import { DatabaseRepository } from '../db/repository'
 import { AIService, CargoRequest } from './ai'
+import { KapsoService } from './kapso'
+import { StorageService } from './storage'
 
 export interface KapsoWebhookPayload {
   phone_number: string
@@ -11,30 +13,56 @@ export interface KapsoWebhookPayload {
 export class AgentService {
   private db: DatabaseRepository
   private ai: AIService
+  private kapso: KapsoService
+  private storage: StorageService
 
-  constructor(db: DatabaseRepository, geminiApiKey: string) {
+  constructor(
+    db: DatabaseRepository,
+    geminiApiKey: string,
+    kapso: KapsoService,
+    storage: StorageService
+  ) {
     this.db = db
     this.ai = new AIService(geminiApiKey)
+    this.kapso = kapso
+    this.storage = storage
   }
 
   async processMessage(payload: KapsoWebhookPayload): Promise<void> {
-    const { phone_number, message_type, text } = payload
+    try {
+      const { phone_number, message_type, text } = payload
 
-    // We start with Text flow logic (Image flow will be added later)
-    const userMessage = text || ""
-    if (!userMessage && message_type !== 'image') return
+      let userMessage = text || ""
 
-    // 1. Get or Create session
-    let session = await this.db.getSession(phone_number)
-    if (!session) {
-      session = { phone_number, state: 'GATHERING_DATA', context_json: '{}' }
-    }
+      // Handle image message if present
+      if (message_type === 'image' && payload.media_url) {
+        const buffer = await this.kapso.downloadMedia(payload.media_url)
+        const fileName = await this.storage.uploadImage(buffer, `image-${crypto.randomUUID()}.jpg`)
+        userMessage = userMessage ? `${userMessage} (Imagen guardada: ${fileName})` : `(Imagen guardada: ${fileName})`
+      }
 
-    // 2. Route to the proper state handler
-    if (session.state === 'WAITING_CONFIRMATION') {
-      await this.handleConfirmation(phone_number, userMessage, session)
-    } else {
-      await this.handleDataGathering(phone_number, userMessage, session)
+      if (!userMessage && message_type !== 'image') return
+
+      // 1. Get or Create session
+      let session = await this.db.getSession(phone_number)
+      if (!session) {
+        session = { phone_number, state: 'GATHERING_DATA', context_json: '{}' }
+      }
+
+      // 2. Route to the proper state handler
+      if (session.state === 'WAITING_CONFIRMATION') {
+        await this.handleConfirmation(phone_number, userMessage, session)
+      } else {
+        await this.handleDataGathering(phone_number, userMessage, session)
+      }
+    } catch (error) {
+      console.error("Error processing message:", error)
+      if (payload.phone_number) {
+        await this.kapso.sendMessage(
+          payload.phone_number,
+          "Ocurrió un error procesando tu solicitud. Por favor, intenta de nuevo."
+        )
+      }
     }
   }
 
@@ -110,11 +138,7 @@ export class AgentService {
     }
   }
 
-  // Mock sending a message (To be replaced with real Kapso/Twilio HTTP call in Milestone 4)
   private async sendMessage(phoneNumber: string, text: string): Promise<void> {
-    console.log(`\n==========================================`)
-    console.log(`[OUTBOUND WHATSAPP to ${phoneNumber}]:`)
-    console.log(`${text}`)
-    console.log(`==========================================\n`)
+    await this.kapso.sendMessage(phoneNumber, text)
   }
 }
