@@ -1,0 +1,14 @@
+name = "adsl-logistica-agent"
+main = "src/index.ts"
+compatibility_date = "2026-08-20"
+
+# Development environment variables can be placed in a .dev.vars file
+# For production, configure via: wrangler secret put <NAME>
+# [vars]
+# KAPSO_API_KEY = ""
+# GEMINI_API_KEY = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "adsl-db"
+database_id = "adsl-db-local-id"
